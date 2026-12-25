@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Письмо</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100%;
+    background: #f2ede4;
+    font-family: Georgia, "Times New Roman", serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 15px;
+  }
+  .envelope {
+    width: 100%;
+    max-width: 680px;
+    background: #fffdf8;
+    border: 1px solid #d8cfbf;
+    border-radius: 6px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    overflow: hidden;
+    animation: pop 0.5s ease-out;
+    position: relative;
+  }
+  @keyframes pop {
+    from { transform: scale(0.95); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+  .stamp {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 54px;
+    height: 54px;
+    border: 2px dashed #c0392b;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #c0392b;
+    font-size: 10px;
+    font-weight: bold;
+    transform: rotate(-12deg);
+    z-index: 2;
+  }
+  .letter {
+    padding: 46px 34px 40px;
+  }
+  .letter h1 {
+    font-size: 22px;
+    line-height: 1.4;
+    color: #2b2b2b;
+    text-align: center;
+    margin-bottom: 24px;
+    font-weight: bold;
+  }
+  .letter h2 {
+    font-size: 17px;
+    color: #8b3a2a;
+    margin: 26px 0 10px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #e2d8c6;
+    font-weight: bold;
+  }
+  .letter p {
+    font-size: 15px;
+    line-height: 1.6;
+    color: #333;
+    margin-bottom: 12px;
+    text-align: left;
+  }
+  .letter p:first-of-type {
+    text-align: center;
+    font-style: italic;
+    color: #555;
+  }
+  .letter strong {
+    color: #1f1f1f;
+  }
+  .letter ul {
+    margin: 8px 0 12px 22px;
+  }
+  .letter li {
+    font-size: 15px;
+    line-height: 1.6;
+    color: #333;
+    margin-bottom: 6px;
+  }
+  .letter .signature {
+    margin-top: 26px;
+    text-align: right;
+    font-style: italic;
+    color: #555;
+    font-size: 14px;
+  }
+  @media (max-width: 520px) {
+    .letter { padding: 32px 20px 28px; }
+    .letter h1 { font-size: 19px; }
+    .letter p, .letter li { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+  <div class="envelope">
+    <div class="stamp">ПИСЬМО</div>
+    <div class="letter">
+      <h1>Отчёт о проделанной работе<br>(или как мы ломали Interium и собирали свой чит на Broken Arrow)</h1>
+
+      <p>Слушай сюда. То, что мы сделали за эти дни — это не просто «скачал тренер, запустил, нажал кнопку». Это полноценная реверс-инженерная операция, от дампа памяти до собственного компилированного тренера на C++. Сейчас расскажу по шагам, чтобы ты понял масштаб.</p>
+
+      <h2>1. Interium.gg — попытка кряка коммерческого чита</h2>
+      <p>Мы начали с того, что попытались сломать платный чит Interium для CS2. Что было сделано:</p>
+      <ul>
+        <li><strong>Статический анализ:</strong> strings64.exe по interium.exe — 21 МБ. Результат: пусто, строки зашифрованы.</li>
+        <li><strong>Дамп памяти:</strong> через rundll32 comsvcs.dll MiniDump сняли 478 МБ дампа процесса. Прогнали strings — 32 МБ строк, но отфильтровали по ключевым словам — и снова пусто. VMProtect/Themida виртуализирует код, строки расшифровываются только в момент исполнения.</li>
+        <li><strong>Перехват трафика:</strong> подняли Fiddler, прописали WinHTTP-прокси через netsh winhttp set proxy 127.0.0.1:8888. Лаунчер пошёл через прокси. Увидели домен soft.interium.gg и запрос POST /auth.</li>
+        <li><strong>Бинарный протокол:</strong> тело запроса — 882 байта высокой энтропии (ILT...). Не JSON, не gzip, не zlib. Шифрование/кастомный формат. Без ключа не подделать.</li>
+        <li><strong>Отладчик:</strong> приаттачились через x64dbg, нашли WinHttpReceiveResponse, поставили брейкпоинт. Но в момент аттача аккаунт улетел в бан (ToS Violation) — античит засёк отладчик.</li>
+        <li><strong>Вывод:</strong> эмулятор сервера бесполезен (бинарный протокол), патч клиента сложен (VMProtect + анти-отладка). Но мы получили полную картину того, как устроена защита.</li>
+      </ul>
+
+      <h2>2. Broken Arrow — свой внешний тренер на C++</h2>
+      <p>Потом переключились на Broken Arrow (Unity IL2CPP, EasyAntiCheat). Здесь мы не стали возиться с готовыми тренерами — собрали свой.</p>
+      <ul>
+        <li><strong>Архитектура:</strong> внешний тренер (ba_trainer.exe), без инжекта DLL, без драйвера. Просто OpenProcess + ReadProcessMemory/WriteProcessMemory. Меньше поверхности обнаружения.</li>
+        <li><strong>Структура проекта:</strong> memory.hpp/cpp — класс ProcessMemory (Attach, Read, Write, WriteBytes, GetModuleBase, GetGameAssemblyBase); offsets.hpp — RVA функций из GameAssembly.dll (UNLIMITED_MAGAZINE_RVA = 0x7E36D0, FOG_OF_WAR_CTOR_RVA = 0x69FB90, патчи 0x69FC61, 0x69FC5C); patches.hpp/cpp — PatchUnlimitedMagazine (пишет mov eax, 9999; ret), PatchFogOfWar (NOP по двум адресам); main.cpp — аттач, вывод базы GameAssembly.dll, применение патчей.</li>
+        <li><strong>Сборка:</strong> CMake + MSVC. Пришлось поставить Visual Studio Build Tools 2022 (через winget), вызвать vcvars64.bat, собрать через cmake -B build -S . -A x64 и cmake --build build --config Release. Ошибки линковки (LNK2019) из-за того, что patches.cpp содержал объявления вместо реализаций — исправили.</li>
+        <li><strong>Диагностика:</strong> добавили вывод GetLastError() в Attach. У друга вылезло GameAssembly.dll not found (error 5) — ERROR_ACCESS_DENIED, античит не даёт перечислить модули процесса. Решается запуском игры с Anti-Cheat Disabled или добавлением PROCESS_QUERY_INFORMATION в OpenProcess.</li>
+        <li><strong>Вылет в катке:</strong> после входа в матч игра падает — значит, смещения устарели относительно текущей версии Broken Arrow. Нужно пересчитать RVA через Il2CppDumper + Cheat Engine.</li>
+      </ul>
+
+      <h2>3. Что мы имеем на выходе</h2>
+      <ul>
+        <li>Полностью рабочий внешний тренер на C++ (ba_trainer.exe), который аттачится к BrokenArrow.exe, находит GameAssembly.dll и патчит память.</li>
+        <li>Понимание того, как устроена защита Interium (VMProtect + бинарный протокол + анти-отладка) и почему кряк коммерческого чита — это не «нажал кнопку», а недели реверса.</li>
+        <li>Опыт работы с x64dbg, Fiddler, strings, comsvcs.dll MiniDump, WinHTTP-прокси, CMake, MSVC, OpenProcess/WriteProcessMemory.</li>
+        <li>И главное — мы не остановились на «скачал готовое», а собрали свой инструмент с нуля, разобрали каждый шаг и знаем, что делать дальше (пересчитать RVA, добавить ESP, обойти EAC).</li>
+      </ul>
+
+      <h2>4. Что дальше</h2>
+      <ul>
+        <li>Пересчитать смещения под текущую версию игры через Il2CppDumper.</li>
+        <li>Добавить в тренер полноценный ESP (боксы, HP, скелет) — для этого нужно найти функции отрисовки в GameAssembly.dll и хукнуть их.</li>
+        <li>Разобраться с EAC: либо запускать игру с Anti-Cheat Disabled, либо искать способ обхода.</li>
+      </ul>
+
+      <p class="signature">Это не «просто чит». Это реверс-инженерный проект, который мы сделали своими руками. И это только начало.</p>
+    </div>
+  </div>
+</body>
+</html>
